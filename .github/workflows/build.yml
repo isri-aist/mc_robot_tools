@@ -3,11 +3,10 @@ name: ci
 on:
   workflow_dispatch:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
-    branches: ['**']
   schedule:
-    - cron: '0 23 * * 0,1,4'
+    - cron: '0 23 * * 0' # Monday 08:00 JST
 
 jobs:
   build:
