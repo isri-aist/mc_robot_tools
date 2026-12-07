@@ -103,6 +103,7 @@ jobs:
             -DWITH_SCREW=ON \
             -DWITH_SSG48_GRIPPER=ON
           cmake --build . --parallel "$(nproc)"
+          sudo cmake --install .
           ctest --output-on-failure
 
       - name: Run clang-tidy
