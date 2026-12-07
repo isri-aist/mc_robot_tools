@@ -50,20 +50,6 @@ jobs:
           pip install pre-commit
           pre-commit run --all-files
 
-      # ── mc_rtc ──
-      - name: Install mc_rtc
-        run: |
-          set -e
-
-          curl -1sLf 'https://dl.cloudsmith.io/public/mc-rtc/head/setup.deb.sh' | sudo -E bash
-
-          sudo apt update
-          sudo apt install -y -qq \
-            libmc-rtc-dev \
-            ros-${ROS_DISTRO}-mc-rtc-plugin \
-            ros-${ROS_DISTRO}-xacro \
-            clang-tidy
-
       # ── ROS2 description packages (cached) ──
       - name: Cache ROS2 workspace
         id: cache-ros2
@@ -104,6 +90,7 @@ jobs:
       # ── Build & Test ──
       - name: Build and test
         run: |
+          set -e
           mkdir build && cd build
           cmake .. \
             -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} \
@@ -115,6 +102,8 @@ jobs:
             -DWITH_ROBOTIQ_HANDE=ON \
             -DWITH_SCREW=ON \
             -DWITH_SSG48_GRIPPER=ON
+          cmake --build . --parallel "$(nproc)"
+          ctest --output-on-failure
 
       - name: Run clang-tidy
         run: |
