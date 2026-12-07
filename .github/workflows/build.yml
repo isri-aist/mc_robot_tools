@@ -3,11 +3,10 @@ name: ci
 on:
   workflow_dispatch:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
-    branches: ['**']
   schedule:
-    - cron: '0 23 * * 0,1,4'
+    - cron: '0 23 * * 0' # Monday 08:00 JST
 
 jobs:
   build:
@@ -32,9 +31,6 @@ jobs:
           build-type: ${{ matrix.build-type }}
           ubuntu: |
             apt-mirrors:
-              ros:
-                mirror: http://packages.ros.org/ros2/ubuntu
-                key-uri: https://raw.githubusercontent.com/ros/rosdistro/master/ros.key
               mc-rtc:
                 cloudsmith: mc-rtc/head
             apt: libmc-rtc-dev clang-tidy
@@ -52,41 +48,6 @@ jobs:
         run: |
           pip install pre-commit
           pre-commit run --all-files
-
-      - name: Build ROS description packages
-        run: |
-          set -ex
-          source "/opt/ros/${ROS_DISTRO:-humble}/setup.bash"
-
-          sudo apt update
-          sudo apt install -y curl gnupg2 lsb-release ca-certificates
-
-          sudo mkdir -p /etc/apt/keyrings
-          curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.asc \
-            | gpg --dearmor \
-            | sudo tee /etc/apt/keyrings/ros-archive-keyring.gpg > /dev/null
-
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/ros-archive-keyring.gpg] \
-          http://packages.ros.org/ros2/ubuntu \
-          $(lsb_release -cs) main" \
-            | sudo tee /etc/apt/sources.list.d/ros2.list > /dev/null
-
-          sudo apt update
-          sudo apt install -y ros-${ROS_DISTRO}-ros-base
-
-      # ── mc_rtc ──
-      - name: Install mc_rtc
-        run: |
-          set -e
-
-          curl -1sLf 'https://dl.cloudsmith.io/public/mc-rtc/head/setup.deb.sh' | sudo -E bash
-
-          sudo apt update
-          sudo apt install -y -qq \
-            libmc-rtc-dev \
-            ros-${ROS_DISTRO}-mc-rtc-plugin \
-            ros-${ROS_DISTRO}-xacro \
-            clang-tidy
 
       # ── ROS2 description packages (cached) ──
       - name: Cache ROS2 workspace
@@ -128,6 +89,7 @@ jobs:
       # ── Build & Test ──
       - name: Build and test
         run: |
+          set -e
           mkdir build && cd build
           cmake .. \
             -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} \
@@ -139,6 +101,9 @@ jobs:
             -DWITH_ROBOTIQ_HANDE=ON \
             -DWITH_SCREW=ON \
             -DWITH_SSG48_GRIPPER=ON
+          cmake --build . --parallel "$(nproc)"
+          sudo cmake --install .
+          ctest --output-on-failure
 
       - name: Run clang-tidy
         run: |
